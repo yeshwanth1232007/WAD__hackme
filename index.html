@@ -50,7 +50,7 @@ const authModal=document.getElementById('authModal');
 function authMessage(s,isError=false){const el=document.getElementById('authMessage');el.textContent=s;el.style.color=isError?'#c45454':'#77849a'}
 function showAuth(){authModal.classList.add('open')}
 function hideAuth(){authModal.classList.remove('open')}
-function setAuthMode(mode){authMode=mode;document.getElementById('authTitle').textContent=mode==='signup'?'Create your account':'Welcome back';document.getElementById('authNameWrap').style.display=mode==='signup'?'block':'none';document.getElementById('authSubmit').textContent=mode==='signup'?'Create account':'Sign in';document.getElementById('authMode').textContent=mode==='signup'?'I already have an account':'Create a new account';document.getElementById('authPassword').autocomplete=mode==='signup'?'new-password':'current-password';authMessage('')}
+function setAuthMode(mode){authMode=mode;document.getElementById('authTitle').textContent=mode==='signup'?'Create your account':'Welcome back';document.getElementById('authNameWrap').style.display=mode==='signup'?'block':'none';document.getElementById('authSubmit').textContent=mode==='signup'?'Create account':'Sign in';document.getElementById('authMode').textContent=mode==='signup'?'Already registered? Sign in':'New to NexaBank? Create account';document.getElementById('authPassword').autocomplete=mode==='signup'?'new-password':'current-password';authMessage('')}
 document.getElementById('authOpen').onclick=()=>{if(!db){toast('Add your Supabase URL and anon key in supabase-config.js first.');return}showAuth()};
 document.getElementById('authClose').onclick=hideAuth;
 document.getElementById('authMode').onclick=()=>setAuthMode(authMode==='signup'?'signin':'signup');
@@ -86,7 +86,7 @@ async function loadUserData(){
  document.getElementById('balance').innerHTML='₹ '+accounts.reduce((sum,a)=>sum+Number(a.balance),0).toLocaleString('en-IN')+'<small>.00</small>';
  render();
 }
-if(db){db.auth.getSession().then(async({data})=>{currentUser=data.session?.user||null;try{if(currentUser)await loadUserData()}catch(e){toast('Database setup needed: '+e.message)}updateAuthUi()});db.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;updateAuthUi()})}else{updateAuthUi();document.getElementById('authState').textContent='Supabase keys not configured'}
+if(db){db.auth.getSession().then(async({data})=>{currentUser=data.session?.user||null;try{if(currentUser)await loadUserData()}catch(e){toast('Database setup needed: '+e.message)}updateAuthUi();if(!currentUser){setAuthMode('signup');showAuth()}});db.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;updateAuthUi()})}else{updateAuthUi();document.getElementById('authState').textContent='Supabase keys not configured';setAuthMode('signup');authMessage('Supabase setup is required before you can create an account or sign in.',true)}
 const oldConfirm=document.getElementById('confirm').onclick;
 document.getElementById('confirm').onclick=async()=>{
  if(!pending)return;
