@@ -1,6 +1,6 @@
-// Copy your Supabase Project URL and anon/publishable key from Project Settings → API.
-// Never put a service_role/secret key in browser code.
+// Supabase browser configuration. Use only the public publishable/anon key here.
+// Never put a service_role or secret key in frontend code.
 window.NEXABANK_SUPABASE = {
-  url: "YOUR_SUPABASE_PROJECT_URL",
-  anonKey: "YOUR_SUPABASE_ANON_OR_PUBLISHABLE_KEY"
+  url: "https://duqmdvfydvyvvvkysnbx.supabase.co",
+  anonKey: "sb_publishable_RN7bm4437T77tTEk_5GbEg_vqquhEba"
 };
