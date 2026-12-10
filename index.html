@@ -15,7 +15,10 @@
 <section class="page" id="insights"><div class="pagepanel"><h2>Financial insights</h2><p>Your sample monthly money summary.</p><div class="stats" style="margin-top:22px"><article class="stat"><div class="stathead">Savings rate</div><strong>55.1%</strong><div class="statnote">Of monthly income</div></article><article class="stat"><div class="stathead">Top category</div><strong>Food</strong><div class="statnote">₹9,840 this month</div></article><article class="stat"><div class="stathead">Monthly net</div><strong>₹35,560</strong><div class="statnote">Income minus expenses</div></article></div><div class="notice">These insights are calculated from illustrative sample figures and are not financial records.</div></div></section>
 <section class="page" id="settings"><div class="pagepanel"><h2>Settings</h2><p>Demo profile preferences.</p><div class="formgrid"><div class="field"><label>Full name</label><input value="Yeshwanth S" readonly></div><div class="field"><label>Account type</label><input value="Personal demo account" readonly></div><div class="field"><label>Currency</label><input value="Indian Rupee (INR)" readonly></div><div class="field"><label>Notifications</label><select><option>Enabled</option><option>Disabled</option></select></div></div></div></section>
 <section class="page" id="help"><div class="pagepanel"><h2>Help & support</h2><p>Welcome to the NexaBank demo support centre.</p><h3 style="font-size:13px;margin-top:25px">Frequently asked questions</h3><p><b>Is this connected to my real bank?</b><br>No. This is a front-end academic demo with sample data.</p><p><b>Can I transfer real money?</b><br>No. Transfers only create a local demo transaction.</p><p><b>How do I navigate?</b><br>Use the menu on the left or the menu button on mobile.</p></div></section>
-</main></div></div><div class="toast" id="toast"></div><div class="modalback" id="modal"><div class="modal"><div class="modalhead"><h2>Confirm demo transfer</h2><button class="close" id="close">✕</button></div><p id="summary" style="font-size:12px;color:#77849a;line-height:1.6"></p><div class="modalactions"><button class="secondary" id="cancel">Cancel</button><button class="primary" id="confirm">Confirm demo</button></div></div></div>
+</main></div></div><div class="authbar" id="authbar"><button class="secondary" id="authOpen">Sign in / Create account</button><span id="authState">Not connected</span></div>
+<div class="modalback" id="authModal"><div class="modal"><div class="modalhead"><h2 id="authTitle">Welcome to NexaBank</h2><button class="close" id="authClose">✕</button></div><p style="font-size:12px;color:#77849a">Sign in to access your own saved demo accounts and transactions.</p><div class="formgrid"><div class="field full" id="authNameWrap"><label for="authName">Full name</label><input id="authName" placeholder="Your name"></div><div class="field full"><label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></div><div class="field full"><label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="At least 8 characters"></div></div><div class="modalactions"><button class="secondary" id="authMode">I already have an account</button><button class="primary" id="authSubmit">Create account</button></div><p id="authMessage" style="font-size:11px;color:#77849a;line-height:1.5"></p></div></div>
+<div class="toast" id="toast"></div><div class="modalback" id="modal"><div class="modal"><div class="modalhead"><h2>Confirm demo transfer</h2><button class="close" id="close">✕</button></div><p id="summary" style="font-size:12px;color:#77849a;line-height:1.6"></p><div class="modalactions"><button class="secondary" id="cancel">Cancel</button><button class="primary" id="confirm">Confirm demo</button></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script>
 <script>
 const sample=[
 {name:'Salary credit',sub:'Monthly salary',date:'10 Dec 2026',account:'•••• 4829',amount:64500,type:'credit',icon:'↙'},
@@ -37,4 +40,60 @@ document.getElementById('search').addEventListener('input',filterRows);document.
 let pending=null;document.getElementById('send').addEventListener('click',()=>{const recipient=document.getElementById('recipient').value.trim(),acc=document.getElementById('accountno').value.trim(),ifsc=document.getElementById('ifsc').value.trim(),amount=Number(document.getElementById('transferamount').value);if(!recipient||!acc||!ifsc||!Number.isFinite(amount)||amount<=0||amount>100000){toast('Please enter valid recipient, account, IFSC and amount (₹1–₹1,00,000).');return}pending={recipient,acc,ifsc,amount};document.getElementById('summary').textContent='Send '+money(amount)+' to '+recipient+' (account ending '+acc.slice(-4)+')? This is a local demo only; no money will be transferred.';document.getElementById('modal').classList.add('open')});
 function closeModal(){document.getElementById('modal').classList.remove('open')}document.getElementById('close').onclick=closeModal;document.getElementById('cancel').onclick=closeModal;document.getElementById('confirm').onclick=()=>{if(!pending)return;sample.unshift({name:'Transfer to '+pending.recipient,sub:'Demo transfer',date:'10 Dec 2026',account:'•••• 4829',amount:pending.amount,type:'debit',icon:'⇄'});render();toast('Demo transfer added to your transaction list. No money was moved.');closeModal();['recipient','accountno','ifsc','transferamount','remark'].forEach(id=>document.getElementById(id).value='');pending=null};
 render();
-</script></body></html>
+
+// Supabase auth + per-user persistence. Set credentials in supabase-config.js first.
+const sbConfig=window.NEXABANK_SUPABASE||{};
+const supabaseReady=window.supabase&&sbConfig.url&&sbConfig.anonKey&&!sbConfig.url.startsWith('YOUR_')&&!sbConfig.anonKey.startsWith('YOUR_');
+const db=supabaseReady?window.supabase.createClient(sbConfig.url,sbConfig.anonKey):null;
+let currentUser=null,activeAccountId=null,authMode='signup';
+const authModal=document.getElementById('authModal');
+function authMessage(s,isError=false){const el=document.getElementById('authMessage');el.textContent=s;el.style.color=isError?'#c45454':'#77849a'}
+function showAuth(){authModal.classList.add('open')}
+function hideAuth(){authModal.classList.remove('open')}
+function setAuthMode(mode){authMode=mode;document.getElementById('authTitle').textContent=mode==='signup'?'Create your account':'Welcome back';document.getElementById('authNameWrap').style.display=mode==='signup'?'block':'none';document.getElementById('authSubmit').textContent=mode==='signup'?'Create account':'Sign in';document.getElementById('authMode').textContent=mode==='signup'?'I already have an account':'Create a new account';document.getElementById('authPassword').autocomplete=mode==='signup'?'new-password':'current-password';authMessage('')}
+document.getElementById('authOpen').onclick=()=>{if(!db){toast('Add your Supabase URL and anon key in supabase-config.js first.');return}showAuth()};
+document.getElementById('authClose').onclick=hideAuth;
+document.getElementById('authMode').onclick=()=>setAuthMode(authMode==='signup'?'signin':'signup');
+document.getElementById('authSubmit').onclick=async()=>{
+ if(!db){authMessage('Supabase is not configured yet. Add your project URL and anon key to supabase-config.js.',true);return}
+ const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value,name=document.getElementById('authName').value.trim();
+ if(!email||password.length<8||(authMode==='signup'&&!name)){authMessage('Enter a valid email, password (8+ characters)'+(authMode==='signup'?' and your name.':'.'),true);return}
+ const btn=document.getElementById('authSubmit');btn.disabled=true;btn.textContent='Please wait…';
+ try{
+  const result=authMode==='signup'?await db.auth.signUp({email,password,options:{data:{full_name:name}}}):await db.auth.signInWithPassword({email,password});
+  if(result.error)throw result.error;
+  if(authMode==='signup'&&!result.data.session){authMessage('Account created. Check your email to confirm it, then sign in.');return}
+  currentUser=result.data.user;hideAuth();await loadUserData();updateAuthUi();toast('Signed in successfully.');
+ }catch(e){authMessage(e.message||'Authentication failed.',true)}
+ finally{btn.disabled=false;btn.textContent=authMode==='signup'?'Create account':'Sign in'}
+};
+document.getElementById('authbar').style.cssText='display:flex;justify-content:flex-end;align-items:center;gap:12px;margin:-14px 0 18px;font-size:10px;color:#8792a5';
+async function updateAuthUi(){const state=document.getElementById('authState'),btn=document.getElementById('authOpen');if(currentUser){state.textContent=currentUser.email;btn.textContent='Sign out';btn.onclick=async()=>{await db.auth.signOut();currentUser=null;activeAccountId=null;state.textContent='Signed out';btn.textContent='Sign in / Create account';btn.onclick=showAuth;toast('Signed out.')}}else{state.textContent=db?'Not signed in':'Supabase setup required';btn.textContent='Sign in / Create account';btn.onclick=showAuth}}
+async function loadUserData(){
+ if(!db||!currentUser)return;
+ const {data:accounts,error:accountError}=await db.from('bank_accounts').select('*').order('created_at');
+ if(accountError)throw accountError;
+ if(!accounts.length){
+  const {data:newAccount,error}=await db.from('bank_accounts').insert({user_id:currentUser.id,account_name:'Primary savings',account_type:'savings',account_last4:String(Math.floor(1000+Math.random()*9000)),balance:10000,currency:'INR'}).select().single();
+  if(error)throw error;accounts.push(newAccount);
+ }
+ activeAccountId=accounts[0].id;
+ const {data:txs,error:txError}=await db.from('transactions').select('*').order('created_at',{ascending:false}).limit(100);
+ if(txError)throw txError;
+ const saved=txs.map(t=>({name:t.description,sub:t.category,date:new Date(t.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}),account:'•••• '+(accounts.find(a=>a.id===t.account_id)?.account_last4||'----'),amount:Number(t.amount),type:t.transaction_type,icon:t.transaction_type==='credit'?'↙':'⇄'}));
+ sample.splice(0,sample.length,...saved);
+ document.getElementById('balance').innerHTML='₹ '+accounts.reduce((sum,a)=>sum+Number(a.balance),0).toLocaleString('en-IN')+'<small>.00</small>';
+ render();
+}
+if(db){db.auth.getSession().then(async({data})=>{currentUser=data.session?.user||null;try{if(currentUser)await loadUserData()}catch(e){toast('Database setup needed: '+e.message)}updateAuthUi()});db.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;updateAuthUi()})}else{updateAuthUi();document.getElementById('authState').textContent='Supabase keys not configured'}
+const oldConfirm=document.getElementById('confirm').onclick;
+document.getElementById('confirm').onclick=async()=>{
+ if(!pending)return;
+ if(db&&currentUser&&activeAccountId){
+  const {error}=await db.from('transactions').insert({user_id:currentUser.id,account_id:activeAccountId,description:'Transfer to '+pending.recipient,category:'Demo transfer',amount:pending.amount,transaction_type:'debit',status:'completed'});
+  if(error){toast('Could not save transaction: '+error.message);return}
+  try{await loadUserData()}catch(e){toast('Saved, but refresh failed: '+e.message)}
+ }
+ oldConfirm(); // local demo list also updates; no real payment is initiated.
+};
+</body></html>
